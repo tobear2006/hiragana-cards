@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>平假名翻翻卡 · Hiragana Flip Cards</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card-bg: #1a1d29;
+    --card-bg-hover: #20232f;
+    --accent: #e8a87c;
+    --accent2: #85c1a3;
+    --known: #5b8a72;
+    --unknown: #c45b5b;
+    --text: #e0e0e0;
+    --text-dim: #888;
+    --border: #2a2d3a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Hiragino Sans', sans-serif;
+    min-height: 100vh;
+    padding: 20px;
+    transition: background 0.3s;
+  }
+
+  body.light {
+    --bg: #f5f0e8;
+    --card-bg: #ffffff;
+    --card-bg-hover: #f9f6f0;
+    --text: #2a2a2a;
+    --text-dim: #999;
+    --border: #e0ddd5;
+  }
+
+  /* ===== Header ===== */
+  .header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .header h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .header p {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+  }
+
+  /* ===== Stats Bar ===== */
+  .stats-bar {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .stat-pill {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+  .stat-pill strong {
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  .stat-pill .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  /* ===== Controls ===== */
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .ctrl-btn {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .ctrl-btn:hover {
+    background: var(--card-bg-hover);
+    border-color: var(--accent);
+  }
+  .ctrl-btn.active {
+    background: var(--accent);
+    color: #1a1a1a;
+    border-color: var(--accent);
+  }
+
+  /* ===== Card Area ===== */
+  .card-stage {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    perspective: 1000px;
+    margin-bottom: 16px;
+    min-height: 360px;
+  }
+
+  .card {
+    width: 280px;
+    height: 340px;
+    position: relative;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .card.flipped {
+    transform: rotateY(180deg);
+  }
+
+  .card-face {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 16px;
+    backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    border: 2px solid var(--border);
+  }
+
+  /* Front: Hiragana */
+  .card-front {
+    background: var(--card-bg);
+    border-color: var(--border);
+  }
+  .card-front .kana {
+    font-size: 6rem;
+    font-weight: 300;
+    line-height: 1;
+    margin-bottom: 8px;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif;
+  }
+  .card-front .row-label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+  .card-front .hint {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    margin-top: 16px;
+    opacity: 0.5;
+  }
+
+  /* Back: Romaji + Memory */
+  .card-back {
+    background: var(--card-bg);
+    border-color: var(--accent);
+    transform: rotateY(180deg);
+  }
+  .card-back .romaji {
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 12px;
+    letter-spacing: 2px;
+  }
+  .card-back .memory {
+    font-size: 0.85rem;
+    color: var(--text);
+    text-align: center;
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+  .card-back .origin {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  /* Card status indicator */
+  .card-status {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: transparent;
+    border: 2px solid var(--border);
+    transition: all 0.2s;
+  }
+  .card-status.known {
+    background: var(--known);
+    border-color: var(--known);
+  }
+  .card-status.unknown {
+    background: var(--unknown);
+    border-color: var(--unknown);
+  }
+
+  /* ===== Action Buttons ===== */
+  .actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .action-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 600;
+  }
+  .btn-mark {
+    background: transparent;
+    border: 2px solid var(--border);
+    color: var(--text);
+  }
+  .btn-mark.known {
+    border-color: var(--known);
+    color: var(--known);
+  }
+  .btn-mark.unknown {
+    border-color: var(--unknown);
+    color: var(--unknown);
+  }
+  .btn-mark:hover { transform: translateY(-1px); }
+
+  .btn-nav {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 16px;
+  }
+  .btn-nav:hover {
+    background: var(--card-bg-hover);
+    border-color: var(--accent);
+  }
+  .btn-nav:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  /* ===== Progress ===== */
+  .progress-bar {
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.3s;
+    border-radius: 2px;
+  }
+  .progress-text {
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  /* ===== Shortcuts hint ===== */
+  .shortcuts {
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    margin-top: 16px;
+    line-height: 1.8;
+  }
+  .shortcuts kbd {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 0.7rem;
+    margin: 0 2px;
+  }
+
+  /* ===== All-done overlay ===== */
+  .all-done {
+    text-align: center;
+    padding: 40px;
+  }
+  .all-done .emoji {
+    font-size: 3rem;
+    margin-bottom: 12px;
+  }
+  .all-done h2 {
+    font-size: 1.2rem;
+    margin-bottom: 8px;
+  }
+  .all-done p {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🎴 平假名翻翻卡</h1>
+  <p>Hiragana Flip Cards · 点击卡片翻面查看读音</p>
+</div>
+
+<!-- Stats -->
+<div class="stats-bar">
+  <div class="stat-pill"><span class="dot" style="background:var(--known)"></span>已掌握 <strong id="knownCount">0</strong></div>
+  <div class="stat-pill"><span class="dot" style="background:var(--unknown)"></span>未掌握 <strong id="unknownCount">0</strong></div>
+  <div class="stat-pill"><span class="dot" style="background:var(--border)"></span>未标记 <strong id="unmarkedCount">46</strong></div>
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <button class="ctrl-btn active" data-filter="all">全部</button>
+  <button class="ctrl-btn" data-filter="unmarked">未标记</button>
+  <button class="ctrl-btn" data-filter="unknown">未掌握</button>
+  <button class="ctrl-btn" data-filter="known">已掌握</button>
+  <button class="ctrl-btn" id="resetBtn">重置标记</button>
+  <button class="ctrl-btn" id="themeBtn">🌙 暗色</button>
+</div>
+
+<!-- Card Stage -->
+<div class="card-stage" id="cardStage">
+  <div class="card" id="card">
+    <div class="card-face card-front">
+      <div class="card-status" id="statusDot"></div>
+      <div class="kana" id="frontKana">あ</div>
+      <div class="row-label" id="frontRow">あ行</div>
+      <div class="hint">点击翻面 / Space</div>
+    </div>
+    <div class="card-face card-back">
+      <div class="card-status" id="statusDotBack"></div>
+      <div class="romaji" id="backRomaji">a</div>
+      <div class="memory" id="backMemory">"安"的草书，"安全 → a"</div>
+      <div class="origin" id="backOrigin">来源汉字：安</div>
+    </div>
+  </div>
+</div>
+
+<!-- Actions -->
+<div class="actions">
+  <button class="action-btn btn-nav" id="prevBtn">← 上一张</button>
+  <button class="action-btn btn-mark" id="markUnknown">✗ 不认识</button>
+  <button class="action-btn btn-mark" id="markKnown">✓ 认识</button>
+  <button class="action-btn btn-nav" id="nextBtn">下一张 →</button>
+</div>
+
+<!-- Progress -->
+<div class="progress-bar">
+  <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+</div>
+<div class="progress-text" id="progressText">1 / 46</div>
+
+<!-- Shortcuts -->
+<div class="shortcuts">
+  <kbd>Space</kbd> 翻面 &nbsp; <kbd>←</kbd> 上一张 &nbsp; <kbd>→</kbd> 下一张<br>
+  <kbd>K</kbd> 标记认识 &nbsp; <kbd>J</kbd> 标记不认识 &nbsp; <kbd>R</kbd> 重置
+</div>
+
+<script>
+// ===== Data: All 46 Hiragana =====
+const hiraganaData = [
+  // あ行
+  { kana: 'あ', romaji: 'a', memory: '"安"的草书变形，记住"安全 → a"', origin: '安', row: 'あ行' },
+  { kana: 'い', romaji: 'i', memory: '"以"的草书，"以前 → i"', origin: '以', row: 'あ行' },
+  { kana: 'う', romaji: 'u', memory: '像人弯腰"呜呜"哭 → u', origin: '宇', row: 'あ行' },
+  { kana: 'え', romaji: 'e', memory: '"元"的草书，形状像字母 e', origin: '衣', row: 'あ行' },
+  { kana: 'お', romaji: 'o', memory: '"於"的草书，像人说"哦~" → o', origin: '於', row: 'あ行' },
+  // か行
+  { kana: 'か', romaji: 'ka', memory: '"加"的草书，"加法 → ka"', origin: '加', row: 'か行' },
+  { kana: 'き', romaji: 'ki', memory: '"几"的草书，"几个 → ki"', origin: '几', row: 'か行' },
+  { kana: 'く', romaji: 'ku', memory: '"久"的草书，像"＜"形状', origin: '久', row: 'か行' },
+  { kana: 'け', romaji: 'ke', memory: '"计"的草书，"计算 → ke"', origin: '计', row: 'か行' },
+  { kana: 'こ', romaji: 'ko', memory: '"己"的草书，像小漩涡形', origin: '己', row: 'か行' },
+  // さ行
+  { kana: 'さ', romaji: 'sa', memory: '"左"的草书，"左手 → sa"', origin: '左', row: 'さ行' },
+  { kana: 'し', romaji: 'shi', memory: '像数字"1"弯曲，"师"的草书', origin: '之', row: 'さ行' },
+  { kana: 'す', romaji: 'su', memory: '"须"的草书，像鱼钩形', origin: '须', row: 'さ行' },
+  { kana: 'せ', romaji: 'se', memory: '"世"的草书，"世界 → se"', origin: '世', row: 'さ行' },
+  { kana: 'そ', romaji: 'so', memory: '"曾"的草书，一笔连写', origin: '曾', row: 'さ行' },
+  // た行
+  { kana: 'た', romaji: 'ta', memory: '"太"的草书，"太阳 → ta"', origin: '太', row: 'た行' },
+  { kana: 'ち', romaji: 'chi', memory: '"知"的草书，"知道 → chi"', origin: '知', row: 'た行' },
+  { kana: 'つ', romaji: 'tsu', memory: '像波浪"～"，"川"的草书', origin: '川', row: 'た行' },
+  { kana: 'て', romaji: 'te', memory: '"天"的草书，"天空 → te"', origin: '天', row: 'た行' },
+  { kana: 'と', romaji: 'to', memory: '"止"的草书，像脚趾形', origin: '止', row: 'た行' },
+  // な行
+  { kana: 'な', romaji: 'na', memory: '"奈"的草书，"奈何 → na"', origin: '奈', row: 'な行' },
+  { kana: 'に', romaji: 'ni', memory: '"仁"的草书，"二人 → ni"', origin: '仁', row: 'な行' },
+  { kana: 'ぬ', romaji: 'nu', memory: '"奴"的草书，"奴隶 → nu"', origin: '奴', row: 'な行' },
+  { kana: 'ね', romaji: 'ne', memory: '"祢"的草书，和ぬ相似但尾巴拖出', origin: '祢', row: 'な行' },
+  { kana: 'の', romaji: 'no', memory: '"乃"的草书，像旋转的e，但读no！', origin: '乃', row: 'な行' },
+  // は行
+  { kana: 'は', romaji: 'ha', memory: '"波"的草书，"波浪 → ha"', origin: '波', row: 'は行' },
+  { kana: 'ひ', romaji: 'hi', memory: '"比"的草书，像笑起来的嘴形', origin: '比', row: 'は行' },
+  { kana: 'ふ', romaji: 'fu', memory: '"不"的草书，"不安 → fu"', origin: '不', row: 'は行' },
+  { kana: 'へ', romaji: 'he', memory: '"部"的草书，像尖三角"へ"', origin: '部', row: 'は行' },
+  { kana: 'ほ', romaji: 'ho', memory: '"保"的草书，"保护 → ho"', origin: '保', row: 'は行' },
+  // ま行
+  { kana: 'ま', romaji: 'ma', memory: '"末"的草书，"末日 → ma"', origin: '末', row: 'ま行' },
+  { kana: 'み', romaji: 'mi', memory: '"美"的草书，"美丽 → mi"', origin: '美', row: 'ま行' },
+  { kana: 'む', romaji: 'mu', memory: '"武"的草书，"武者 → mu"', origin: '武', row: 'ま行' },
+  { kana: 'め', romaji: 'me', memory: '"女"的草书，"女儿 → me"', origin: '女', row: 'ま行' },
+  { kana: 'も', romaji: 'mo', memory: '"毛"的草书，像"も"有十字结构', origin: '毛', row: 'ま行' },
+  // や行
+  { kana: 'や', romaji: 'ya', memory: '"也"的草书，"也许 → ya"', origin: '也', row: 'や行' },
+  { kana: 'ゆ', romaji: 'yu', memory: '"由"的草书，"理由 → yu"', origin: '由', row: 'や行' },
+  { kana: 'よ', romaji: 'yo', memory: '"与"的草书，"给予 → yo"', origin: '与', row: 'や行' },
+  // ら行
+  { kana: 'ら', romaji: 'ra', memory: '"良"的草书，"良好 → ra"', origin: '良', row: 'ら行' },
+  { kana: 'り', romaji: 'ri', memory: '"利"的草书，"利益 → ri"', origin: '利', row: 'ら行' },
+  { kana: 'る', romaji: 'ru', memory: '"留"的草书，有尾巴的小圈', origin: '留', row: 'ら行' },
+  { kana: 'れ', romaji: 're', memory: '"礼"的草书，"礼节 → re"', origin: '礼', row: 'ら行' },
+  { kana: 'ろ', romaji: 'ro', memory: '"吕"的草书，"旅馆 → ro"', origin: '吕', row: 'ら行' },
+  // わ行
+  { kana: 'わ', romaji: 'wa', memory: '"和"的草书，"和平 → wa"', origin: '和', row: 'わ行' },
+  { kana: 'を', romaji: 'wo', memory: '"遠"的草书，助词专用，读o/wō', origin: '遠', row: 'わ行' },
+  { kana: 'ん', romaji: 'n', memory: '"无"的草书，拨音ん，像闭嘴鼻音', origin: '无', row: 'わ行' },
+];
+
+// ===== State =====
+let status = {}; // { kana: 'known' | 'unknown' | undefined }
+let currentFilter = 'all';
+let currentIdx = 0;
+let filteredList = [];
+
+try {
+  const saved = localStorage.getItem('hiragana_status');
+  if (saved) status = JSON.parse(saved);
+} catch(e) {}
+
+function saveStatus() {
+  try { localStorage.setItem('hiragana_status', JSON.stringify(status)); } catch(e) {}
+}
+
+function getFilteredList() {
+  if (currentFilter === 'all') return hiraganaData;
+  if (currentFilter === 'known') return hiraganaData.filter(d => status[d.kana] === 'known');
+  if (currentFilter === 'unknown') return hiraganaData.filter(d => status[d.kana] === 'unknown');
+  if (currentFilter === 'unmarked') return hiraganaData.filter(d => !status[d.kana]);
+  return hiraganaData;
+}
+
+function updateStats() {
+  let known = 0, unknown = 0;
+  hiraganaData.forEach(d => {
+    if (status[d.kana] === 'known') known++;
+    else if (status[d.kana] === 'unknown') unknown++;
+  });
+  document.getElementById('knownCount').textContent = known;
+  document.getElementById('unknownCount').textContent = unknown;
+  document.getElementById('unmarkedCount').textContent = 46 - known - unknown;
+}
+
+function renderCard() {
+  filteredList = getFilteredList();
+  const stage = document.getElementById('cardStage');
+
+  if (filteredList.length === 0) {
+    stage.innerHTML = `
+      <div class="all-done">
+        <div class="emoji">🎉</div>
+        <h2>这个分类下没有卡片</h2>
+        <p>试试切换到其他筛选条件吧！</p>
+      </div>`;
+    document.getElementById('progressFill').style.width = '0%';
+    document.getElementById('progressText').textContent = '0 / 0';
+    return;
+  }
+
+  if (currentIdx >= filteredList.length) currentIdx = 0;
+
+  // Ensure card element exists
+  if (!document.getElementById('card')) {
+    stage.innerHTML = `
+      <div class="card" id="card">
+        <div class="card-face card-front">
+          <div class="card-status" id="statusDot"></div>
+          <div class="kana" id="frontKana"></div>
+          <div class="row-label" id="frontRow"></div>
+          <div class="hint">点击翻面 / Space</div>
+        </div>
+        <div class="card-face card-back">
+          <div class="card-status" id="statusDotBack"></div>
+          <div class="romaji" id="backRomaji"></div>
+          <div class="memory" id="backMemory"></div>
+          <div class="origin" id="backOrigin"></div>
+        </div>
+      </div>`;
+    bindCardClick();
+  }
+
+  const card = document.getElementById('card');
+  card.classList.remove('flipped');
+
+  const item = filteredList[currentIdx];
+  document.getElementById('frontKana').textContent = item.kana;
+  document.getElementById('frontRow').textContent = item.row;
+  document.getElementById('backRomaji').textContent = item.romaji;
+  document.getElementById('backMemory').textContent = item.memory;
+  document.getElementById('backOrigin').textContent = '来源汉字：' + item.origin;
+
+  // Status dot
+  const s = status[item.kana];
+  const dotFront = document.getElementById('statusDot');
+  const dotBack = document.getElementById('statusDotBack');
+  [dotFront, dotBack].forEach(dot => {
+    dot.className = 'card-status';
+    if (s === 'known') dot.classList.add('known');
+    else if (s === 'unknown') dot.classList.add('unknown');
+  });
+
+  // Mark buttons
+  const btnKnown = document.getElementById('markKnown');
+  const btnUnknown = document.getElementById('markUnknown');
+  btnKnown.className = 'action-btn btn-mark' + (s === 'known' ? ' known' : '');
+  btnUnknown.className = 'action-btn btn-mark' + (s === 'unknown' ? ' unknown' : '');
+
+  // Progress
+  const progress = ((currentIdx + 1) / filteredList.length * 100).toFixed(0);
+  document.getElementById('progressFill').style.width = progress + '%';
+  document.getElementById('progressText').textContent = (currentIdx + 1) + ' / ' + filteredList.length;
+
+  // Nav buttons
+  document.getElementById('prevBtn').disabled = filteredList.length <= 1;
+  document.getElementById('nextBtn').disabled = filteredList.length <= 1;
+}
+
+function flipCard() {
+  const card = document.getElementById('card');
+  if (card) card.classList.toggle('flipped');
+}
+
+function nextCard() {
+  if (filteredList.length === 0) return;
+  currentIdx = (currentIdx + 1) % filteredList.length;
+  renderCard();
+}
+
+function prevCard() {
+  if (filteredList.length === 0) return;
+  currentIdx = (currentIdx - 1 + filteredList.length) % filteredList.length;
+  renderCard();
+}
+
+function markKnown() {
+  if (filteredList.length === 0) return;
+  const item = filteredList[currentIdx];
+  if (status[item.kana] === 'known') {
+    delete status[item.kana]; // toggle off
+  } else {
+    status[item.kana] = 'known';
+  }
+  saveStatus();
+  updateStats();
+  renderCard();
+}
+
+function markUnknown() {
+  if (filteredList.length === 0) return;
+  const item = filteredList[currentIdx];
+  if (status[item.kana] === 'unknown') {
+    delete status[item.kana]; // toggle off
+  } else {
+    status[item.kana] = 'unknown';
+  }
+  saveStatus();
+  updateStats();
+  renderCard();
+}
+
+function resetAll() {
+  status = {};
+  saveStatus();
+  currentIdx = 0;
+  updateStats();
+  renderCard();
+}
+
+function setFilter(filter) {
+  currentFilter = filter;
+  document.querySelectorAll('.ctrl-btn[data-filter]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === filter);
+  });
+  currentIdx = 0;
+  renderCard();
+}
+
+function toggleTheme() {
+  document.body.classList.toggle('light');
+  const btn = document.getElementById('themeBtn');
+  if (document.body.classList.contains('light')) {
+    btn.textContent = '☀️ 亮色';
+  } else {
+    btn.textContent = '🌙 暗色';
+  }
+}
+
+function bindCardClick() {
+  const card = document.getElementById('card');
+  if (card) {
+    card.addEventListener('click', flipCard);
+  }
+}
+
+// ===== Init =====
+bindCardClick();
+document.getElementById('prevBtn').addEventListener('click', prevCard);
+document.getElementById('nextBtn').addEventListener('click', nextCard);
+document.getElementById('markKnown').addEventListener('click', markKnown);
+document.getElementById('markUnknown').addEventListener('click', markUnknown);
+document.getElementById('resetBtn').addEventListener('click', resetAll);
+document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+document.querySelectorAll('.ctrl-btn[data-filter]').forEach(btn => {
+  btn.addEventListener('click', () => setFilter(btn.dataset.filter));
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  switch(e.key) {
+    case ' ': e.preventDefault(); flipCard(); break;
+    case 'ArrowLeft': e.preventDefault(); prevCard(); break;
+    case 'ArrowRight': e.preventDefault(); nextCard(); break;
+    case 'k': case 'K': markKnown(); break;
+    case 'j': case 'J': markUnknown(); break;
+    case 'r': case 'R': resetAll(); break;
+  }
+});
+
+updateStats();
+renderCard();
+</script>
+
+</body>
+</html>
